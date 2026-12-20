@@ -1,80 +1,65 @@
 package com.joaoprsb.expedition33tracker.controllers;
 
-import com.joaoprsb.expedition33tracker.entities.Mimico;
-import com.joaoprsb.expedition33tracker.repositories.MimicoRepository;
-import org.springframework.data.repository.core.support.RepositoryMethodInvocationListener;
-import org.springframework.http.HttpStatus;
+import com.joaoprsb.expedition33tracker.dtos.MimicoRequestDto;
+import com.joaoprsb.expedition33tracker.dtos.MimicoResponseDto;
+import com.joaoprsb.expedition33tracker.services.MimicoService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.net.URI;
 import java.util.List;
 
+
 @RestController
-@RequestMapping
+@RequestMapping("/mimicos")
+@RequiredArgsConstructor
 public class MimicoController {
-    private final MimicoRepository mimicoRepository;
-    private final RepositoryMethodInvocationListener repositoryMethodInvocationListener;
+    private final MimicoService mimicoService;
 
-    public MimicoController(MimicoRepository mimicoRepository, RepositoryMethodInvocationListener repositoryMethodInvocationListener) {
-        this.mimicoRepository = mimicoRepository;
-        this.repositoryMethodInvocationListener = repositoryMethodInvocationListener;
-    }
-
-    // GET /mimicos ou GET /mimicos?regiao=Spring Meadows
+    // GET /mimicos | ?regiao=Spring Meadows | ?coletado=false
     @GetMapping
-    public List<Mimico> listar(@RequestParam(required = false) String regiao) {
-        if(regiao != null && !regiao.isBlank()) {
-            return mimicoRepository.findByRegiaoIgnoreCase(regiao);
-        }
-        return mimicoRepository.findAll();
+    public List<MimicoResponseDto> listar(
+            @RequestParam(required = false) String regiao,
+            @RequestParam(required = false) Boolean coletado
+    ) {
+        return mimicoService.listar(regiao, coletado);
     }
 
-    // GET /mimicos/1
-    @GetMapping("{id}")
-    public ResponseEntity<Mimico> buscarPorId(@PathVariable Long id) {
-        return mimicoRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    @GetMapping("/{id}")
+    public ResponseEntity<MimicoResponseDto> buscarPorId(@PathVariable Long id) {
+        return ResponseEntity.ok(mimicoService.buscarPorId(id));
     }
 
-    // POST /mimicos
     @PostMapping
-    public ResponseEntity<Mimico> cadastrar(@RequestBody Mimico mimico) {
-        Mimico salvo = mimicoRepository.save(mimico);
-        return ResponseEntity.status(HttpStatus.CREATED).body(salvo);
+    public ResponseEntity<MimicoResponseDto> cadastar(@Valid @RequestBody MimicoRequestDto request) {
+        MimicoResponseDto criado = mimicoService.cadastrar(request);
+        URI location = ServletUriComponentsBuilder
+                .fromCurrentRequest()
+                .path("/{id}")
+                .buildAndExpand(criado.id())
+                .toUri();
+        return ResponseEntity.created(location).body(criado);
     }
 
-    // PUT /mimicos/1 (editar infos)
     @PutMapping("/{id}")
-    public ResponseEntity<Mimico> atualizar(@PathVariable Long id, @RequestBody Mimico dadosAtualizados) {
-        return mimicoRepository.findById(id)
-                .map(mimico -> {
-                    mimico.setNome(dadosAtualizados.getNome());
-                    mimico.setRegiao(dadosAtualizados.getRegiao());
-                    mimico.setColetado(dadosAtualizados.isColetado());
-                    mimico.setAnotacoes(dadosAtualizados.getAnotacoes());
-                    return ResponseEntity.ok(mimicoRepository.save(mimico));
-                })
-                .orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<MimicoResponseDto> atualizar(
+            @PathVariable Long id,
+            @Valid @RequestBody MimicoRequestDto request
+    ) {
+        return ResponseEntity.ok(mimicoService.atualizar(id, request));
     }
 
-    // PATCH /mimicos/1/coletado (só altera a checkbox)
     @PatchMapping("/{id}/coletado")
-    public ResponseEntity<Mimico> alternarColetado(@PathVariable Long id) {
-        return mimicoRepository.findById(id)
-                .map(mimico -> {
-                    mimico.setColetado(!mimico.isColetado());
-                    return ResponseEntity.ok(mimicoRepository.save(mimico));
-                }).orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<MimicoResponseDto> alternarColetado(@PathVariable Long id) {
+        return ResponseEntity.ok(mimicoService.alternarColetado(id));
     }
 
-    // DELETE /mimicos/1
     @DeleteMapping("/{id}")
-    public ResponseEntity<Mimico> deletar(@PathVariable Long id) {
-        if (!mimicoRepository.existsById(id)) {
-            return ResponseEntity.notFound().build();
-        }
-        mimicoRepository.deleteById(id);
+    public ResponseEntity<Void> deletar(@PathVariable Long id) {
+        mimicoService.deletar(id);
         return ResponseEntity.noContent().build();
     }
 }
