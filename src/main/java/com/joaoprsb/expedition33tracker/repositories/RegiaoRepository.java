@@ -15,6 +15,4 @@ public interface RegiaoRepository extends JpaRepository<Regiao, Long> {
     boolean existsByNomeIgnoreCaseAndIdNot(String nome, Long id);
 
     List<Regiao> id(Long id);
-
-    List<Regiao> id(Long id);
 }
