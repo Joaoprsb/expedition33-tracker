@@ -3,9 +3,13 @@ package com.joaoprsb.expedition33tracker.services;
 import com.joaoprsb.expedition33tracker.dtos.MimicoRequestDto;
 import com.joaoprsb.expedition33tracker.dtos.MimicoResponseDto;
 import com.joaoprsb.expedition33tracker.entities.Mimico;
+import com.joaoprsb.expedition33tracker.entities.Regiao;
+import com.joaoprsb.expedition33tracker.enums.Ato;
 import com.joaoprsb.expedition33tracker.exceptions.MimicoDuplicadoException;
 import com.joaoprsb.expedition33tracker.exceptions.MimicoNaoEncontradoException;
+import com.joaoprsb.expedition33tracker.exceptions.RegiaoNaoEncontradaException;
 import com.joaoprsb.expedition33tracker.repositories.MimicoRepository;
+import com.joaoprsb.expedition33tracker.repositories.RegiaoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,18 +21,16 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class MimicoService {
     private final MimicoRepository mimicoRepository;
+    private final RegiaoRepository regiaoRepository;
 
-    public List<MimicoResponseDto> listar (String regiao, Boolean coletado) {
-        boolean temRegiao = regiao != null && !regiao.isBlank();
-        boolean temColetado = coletado != null;
-
+    public List<MimicoResponseDto> listar(Long regiaoId, Ato ato) {
         List<Mimico> mimicos;
-        if (temRegiao && temColetado) {
-            mimicos = mimicoRepository.findByRegiaoIgnoreCaseAndColetado(regiao.strip(), coletado);
-        } else if (temRegiao) {
-            mimicos = mimicoRepository.findByRegiaoIgnoreCase(regiao.strip());
-        } else if (temColetado) {
-            mimicos = mimicoRepository.findByColetado(coletado);
+        if (regiaoId != null && ato != null) {
+            mimicos = mimicoRepository.findByRegiaoIdAndRegiaoAto(regiaoId, ato);
+        } else if (regiaoId != null) {
+            mimicos = mimicoRepository.findByRegiaoId(regiaoId);
+        } else if (ato != null) {
+            mimicos = mimicoRepository.findByRegiaoAto(ato);
         } else {
             mimicos = mimicoRepository.findAll();
         }
@@ -45,17 +47,18 @@ public class MimicoService {
     @Transactional
     public MimicoResponseDto cadastrar(MimicoRequestDto request) {
         String nome = request.nome().strip();
-        String regiao = request.regiao().strip();
+        Regiao regiao = buscarRegiaoPorId(request.regiaoId());
 
-        if (mimicoRepository.existsByNomeIgnoreCaseAndRegiaoIgnoreCase(nome, regiao)) {
-            throw new MimicoDuplicadoException(nome, regiao);
+        if (mimicoRepository.existsByNomeIgnoreCaseAndRegiaoId(nome, regiao.getId())) {
+            throw new MimicoDuplicadoException(nome, regiao.getNome());
         }
 
         Mimico mimico = new Mimico();
         mimico.setNome(nome);
         mimico.setRegiao(regiao);
-        mimico.setColetado(Boolean.TRUE.equals(request.coletado()));
-        mimico.setAnotacoes(limparTextoOpcional(request.anotacoes()));
+        mimico.setPontoDeReferencia(limparTextoOpcional(request.pontoDeReferencia()));
+        mimico.setComoChegar(limparTextoOpcional(request.comoChegar()));
+        mimico.setRecompensa(limparTextoOpcional(request.recompensa()));
 
         return MimicoResponseDto.de(mimicoRepository.save(mimico));
     }
@@ -64,26 +67,18 @@ public class MimicoService {
     public MimicoResponseDto atualizar(Long id, MimicoRequestDto request) {
         Mimico mimico = buscarEntidadePorId(id);
         String nome = request.nome().strip();
-        String regiao = request.regiao().strip();
+        Regiao regiao = buscarRegiaoPorId(request.regiaoId());
 
-        if (mimicoRepository.existsByNomeIgnoreCaseAndRegiaoIgnoreCaseAndIdNot(nome, regiao, id)) {
-            throw new MimicoDuplicadoException(nome, regiao);
+        if (mimicoRepository.existsByNomeIgnoreCaseAndRegiaoAndIdNot(nome, regiao.getId(), id)) {
+            throw new MimicoDuplicadoException(nome, regiao.getNome());
         }
 
         mimico.setNome(nome);
         mimico.setRegiao(regiao);
-        if (request.coletado() != null) {
-            mimico.setColetado(request.coletado());
-        }
-        mimico.setAnotacoes(limparTextoOpcional(request.anotacoes()));
+        mimico.setPontoDeReferencia(limparTextoOpcional(request.pontoDeReferencia()));
+        mimico.setComoChegar(limparTextoOpcional(request.comoChegar()));
+        mimico.setRecompensa(limparTextoOpcional(request.recompensa()));
 
-        return MimicoResponseDto.de(mimicoRepository.save(mimico));
-    }
-
-    @Transactional
-    public MimicoResponseDto alternarColetado(Long id) {
-        Mimico mimico = buscarEntidadePorId(id);
-        mimico.setColetado(!mimico.isColetado());
         return MimicoResponseDto.de(mimicoRepository.save(mimico));
     }
 
@@ -96,6 +91,11 @@ public class MimicoService {
     private Mimico buscarEntidadePorId(Long id) {
         return mimicoRepository.findById(id)
                 .orElseThrow(() -> new MimicoNaoEncontradoException(id));
+    }
+
+    private Regiao buscarRegiaoPorId(Long regiaoId) {
+        return regiaoRepository.findById(regiaoId)
+                .orElseThrow(() -> new RegiaoNaoEncontradaException(regiaoId));
     }
 
     private String limparTextoOpcional(String texto) {

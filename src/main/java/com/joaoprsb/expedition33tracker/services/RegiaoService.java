@@ -5,7 +5,9 @@ import com.joaoprsb.expedition33tracker.dtos.RegiaoResponseDto;
 import com.joaoprsb.expedition33tracker.entities.Regiao;
 import com.joaoprsb.expedition33tracker.enums.Ato;
 import com.joaoprsb.expedition33tracker.exceptions.RegiaoDuplicadaException;
+import com.joaoprsb.expedition33tracker.exceptions.RegiaoEmUsoException;
 import com.joaoprsb.expedition33tracker.exceptions.RegiaoNaoEncontradaException;
+import com.joaoprsb.expedition33tracker.repositories.MimicoRepository;
 import com.joaoprsb.expedition33tracker.repositories.RegiaoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,6 +21,7 @@ import java.util.List;
 public class RegiaoService {
 
     private final RegiaoRepository regiaoRepository;
+    private final MimicoRepository mimicoRepository;
 
     public List<RegiaoResponseDto> listar(Ato ato, Boolean opcional) {
         List<Regiao> regioes;
@@ -80,6 +83,9 @@ public class RegiaoService {
     @Transactional
     public void deletar(Long id) {
         Regiao regiao = buscarEntidadePorId(id);
+        if (mimicoRepository.existsByRegiaoId(id)) {
+            throw new RegiaoEmUsoException(id);
+        }
         regiaoRepository.delete(regiao);
     }
 

@@ -7,7 +7,13 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "mimicos")
+@Table(
+        name = "mimicos",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_mimico_nome_regiao",
+                columnNames = {"nome", "regiao_id"}
+        )
+)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -17,15 +23,25 @@ public class Mimico {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
+    @Column(
+            length = 100,
+            nullable = false)
     private String nome;
 
-    @Column(nullable = false)
-    private String regiao;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(
+            name = "regiao_id",
+            nullable = false,
+            foreignKey = @ForeignKey(name = "fk_mimico_regiao")
+    )
+    private Regiao regiao;
 
-    @Column(nullable = false)
-    private boolean coletado = false;
+    @Column(length = 200)
+    private String pontoDeReferencia;
 
     @Column(columnDefinition = "TEXT")
-    private String anotacoes;
+    private String comoChegar;
+
+    @Column(length = 150)
+    private String recompensa;
 }

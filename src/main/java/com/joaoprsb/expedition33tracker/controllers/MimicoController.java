@@ -2,6 +2,7 @@ package com.joaoprsb.expedition33tracker.controllers;
 
 import com.joaoprsb.expedition33tracker.dtos.MimicoRequestDto;
 import com.joaoprsb.expedition33tracker.dtos.MimicoResponseDto;
+import com.joaoprsb.expedition33tracker.enums.Ato;
 import com.joaoprsb.expedition33tracker.services.MimicoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -19,13 +20,13 @@ import java.util.List;
 public class MimicoController {
     private final MimicoService mimicoService;
 
-    // GET /mimicos | ?regiao=Spring Meadows | ?coletado=false
+    // GET /mimicos | ?regiaoId=1 | ?ato=ATO_1
     @GetMapping
     public List<MimicoResponseDto> listar(
-            @RequestParam(required = false) String regiao,
-            @RequestParam(required = false) Boolean coletado
-    ) {
-        return mimicoService.listar(regiao, coletado);
+            @RequestParam(required = false) Long regiaoId,
+            @RequestParam(required = false) Ato ato
+            ) {
+        return mimicoService.listar(regiaoId, ato);
     }
 
     @GetMapping("/{id}")
@@ -50,11 +51,6 @@ public class MimicoController {
             @Valid @RequestBody MimicoRequestDto request
     ) {
         return ResponseEntity.ok(mimicoService.atualizar(id, request));
-    }
-
-    @PatchMapping("/{id}/coletado")
-    public ResponseEntity<MimicoResponseDto> alternarColetado(@PathVariable Long id) {
-        return ResponseEntity.ok(mimicoService.alternarColetado(id));
     }
 
     @DeleteMapping("/{id}")
